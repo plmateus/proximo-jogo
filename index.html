@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Próximo Jogo — Descubra sua próxima aventura</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            bgDeep: '#080c17',
+            bgBase: '#0b1120',
+            surface: '#131b2e',
+            surfaceHover: '#182238',
+            accent: {
+              400: '#a855f7',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos globais e animações discretas */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #080c17;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(124, 58, 237, 0.14), transparent 38%),
+        radial-gradient(circle at 85% 25%, rgba(139, 92, 246, 0.10), transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.08), transparent 45%);
+      background-attachment: fixed;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .fade-in {
+      animation: fadeInUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .modal-enter {
+      animation: modalScale 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes modalScale {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    /* Barra de rolagem discreta */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #080c17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #7c3aed;
+    }
+
+    /* Efeito de brilho suave nos cartões de jogos */
+    .game-card {
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(139, 92, 246, 0.55);
+      box-shadow: 0 14px 30px -12px rgba(124, 58, 237, 0.28);
+    }
+
+    /* Textura sutil nas capas SVG */
+    .cover-shine::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 40%, rgba(8,12,23,0.92) 100%);
+      pointer-events: none;
+    }
+
+    /* Foco acessível */
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid #a855f7;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-accent-600/40 selection:text-white">
+
+  <!-- Container Principal da Aplicação -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Container de Modais -->
+  <div id="modal-root" class="relative z-50"></div>
+
+  <!-- Container de Toast / Notificações -->
+  <div id="toast-root" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * PRÓXIMO JOGO — DADOS FICTÍCIOS LOCAIS & CATÁLOGO DE JOGOS
+     * =========================================================================
+     */
+
+    const STORAGE_KEY = 'proximo_jogo_state_v1';
+
+    // Opções de plataformas (Etapa 1)
+    const PLATFORMS = [
+      { id: 'PC', label: 'PC', desc: 'Desktop, notebook ou portátil', icon: 'monitor' },
+      { id: 'PlayStation', label: 'PlayStation', desc: 'PS4 e PS5', icon: 'gamepad' },
+      { id: 'Xbox', label: 'Xbox', desc: 'One, Series S/X e Game Pass', icon: 'xbox' },
+      { id: 'Nintendo Switch', label: 'Nintendo Switch', desc: 'Portátil e TV', icon: 'switch' },
+      { id: 'Consoles antigos', label: 'Consoles antigos', desc: 'Clássicos e retrô', icon: 'retro' },
+    ];
+
+    const RETRO_CONSOLES = [
+      { id: 'Super Nintendo', label: 'Super Nintendo' },
+      { id: 'Mega Drive', label: 'Mega Drive' },
+      { id: 'PlayStation 1', label: 'PlayStation 1' },
+      { id: 'Nintendo 64', label: 'Nintendo 64' },
+    ];
+
+    // Opções de gêneros (Etapa 2)
+    const GENRES = [
+      { id: 'Ação', desc: 'Combate ágil, reflexos e adrenalina' },
+      { id: 'Aventura', desc: 'Exploração, descobertas e narrativa' },
+      { id: 'RPG', desc: 'Evolução de personagens e mundos ricos' },
+      { id: 'Plataforma', desc: 'Saltos precisos e fases criativas' },
+      { id: 'Estratégia', desc: 'Planejamento tático e decisões inteligentes' },
+      { id: 'Corrida', desc: 'Velocidade, pistas e superação de tempos' },
+      { id: 'Esportes', desc: 'Competições atléticas e trabalho em equipe' },
+      { id: 'Quebra-cabeça', desc: 'Desafios lógicos e mistérios engenhosos' },
+      { id: 'Terror', desc: 'Tensão, suspense e atmosfera sombria' },
+      { id: 'Simulação', desc: 'Rotinas relaxantes, fazenda ou construção' },
+    ];
+
+    // Opções da Etapa 4
+    const COMPANION_OPTIONS = [
+      { id: 'Sozinho', label: 'Sozinho', desc: 'Imersão no meu próprio ritmo' },
+      { id: 'Cooperativo com amigos', label: 'Cooperativo com amigos', desc: 'Jogar junto para vencer desafios' },
+      { id: 'Competitivo online', label: 'Competitivo online', desc: 'Enfrentar outros jogadores' },
+      { id: 'Sem preferência', label: 'Sem preferência', desc: 'Tanto faz a companhia' },
+    ];
+
+    const DURATION_OPTIONS = [
+      { id: 'Até 10 horas', label: 'Até 10 horas', desc: 'Experiências diretas e rápidas' },
+      { id: 'De 10 a 30 horas', label: 'De 10 a 30 horas', desc: 'Aventuras na medida certa' },
+      { id: 'Mais de 30 horas', label: 'Mais de 30 horas', desc: 'Mundos longos para mergulhar' },
+      { id: 'Sem preferência', label: 'Sem preferência', desc: 'A duração não é problema' },
+    ];
+
+    const AVOID_OPTIONS = [
+      { id: 'Terror', label: 'Terror', desc: 'Evitar sustos e suspense pesado' },
+      { id: 'Violência intensa', label: 'Violência intensa', desc: 'Preferir temas mais leves' },
+      { id: 'Competição online', label: 'Competição online', desc: 'Sem pressão contra outras pessoas' },
+      { id: 'Nenhuma preferência', label: 'Nenhuma preferência', desc: 'Estou aberto a qualquer estilo' },
+    ];
+
+    // Filtros rápidos temporários na tela de recomendações
+    const QUICK_FILTERS = [
+      { id: 'curto', label: 'Algo curto', icon: 'clock' },
+      { id: 'sozinho', label: 'Jogar sozinho', icon: 'user' },
+      { id: 'amigos', label: 'Jogar com amigos', icon: 'users' },
+      { id: 'historia', label: 'Explorar uma história', icon: 'book' },
+      { id: 'surpreenda', label: 'Me surpreenda', icon: 'sparkle' },
+    ];
+
+    /**
+     * Pool completo de jogos (16 no pool de referência da Etapa 3 + jogos extras para recomendações ricas)
+     */
+    const GAMES = [
+      {
+        id: 'witcher-3',
+        title: 'The Witcher 3: Wild Hunt',
+        genres: ['RPG', 'Aventura', 'Ação'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'Mais de 30 horas',
+        durationLabel: '50–100 horas',
+        tags: ['História marcante', 'Mundo aberto', 'Fantasia'],
+        avoidFlags: ['Violência intensa'],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['elden-ring', 'god-of-war-ragnarok', 'persona-5-royal', 'chrono-trigger', 'baldur-gate-3'],
+        description: 'Assuma o papel do bruxo Geralt de Rívia em uma jornada épica por reinos devastados pela guerra, repleta de escolhas morais, monstros lendários e personagens inesquecíveis.',
+        theme: { c1: '#1e1b4b', c2: '#581c87', c3: '#0f172a', accent: '#c084fc', symbol: 'sword' }
+      },
+      {
+        id: 'hollow-knight',
+        title: 'Hollow Knight',
+        genres: ['Plataforma', 'Aventura', 'Ação'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '20–30 horas',
+        tags: ['Exploração', 'Desafiador', 'Atmosfera única'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['celeste', 'hades', 'cuphead', 'elden-ring'],
+        description: 'Explore as cavernas interconectadas de Hallownest, um reino esquecido de insetos e heróis. Combates precisos, trilha sonora melancólica e segredos em cada corredor.',
+        theme: { c1: '#0f172a', c2: '#312e81', c3: '#020617', accent: '#818cf8', symbol: 'crown' }
+      },
+      {
+        id: 'portal-2',
+        title: 'Portal 2',
+        genres: ['Quebra-cabeça', 'Aventura'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho', 'Cooperativo com amigos'],
+        duration: 'Até 10 horas',
+        durationLabel: '8–10 horas',
+        tags: ['Criativo', 'Humor ácido', 'Cooperativo'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['it-takes-two', 'outer-wilds', 'talos-principle'],
+        description: 'Resolva desafios de física com sua arma de portais enquanto enfrenta diálogos hilários em um laboratório futurista. Inclui uma campanha cooperativa brilhante.',
+        theme: { c1: '#0c4a6e', c2: '#1e3a8a', c3: '#0f172a', accent: '#38bdf8', symbol: 'portal' }
+      },
+      {
+        id: 'stardew-valley',
+        title: 'Stardew Valley',
+        genres: ['Simulação', 'RPG'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho', 'Cooperativo com amigos'],
+        duration: 'Mais de 30 horas',
+        durationLabel: '40+ horas',
+        tags: ['Relaxante', 'Fazenda', 'Acolhedor'],
+        avoidFlags: [],
+        storyRich: false,
+        inQuizPool: true,
+        similarTo: ['animal-crossing', 'dave-the-diver', 'minecraft'],
+        description: 'Herde a antiga fazenda do seu avô e transforme um terreno abandonado em um lar próspero. Plante, pesque, faça amizades na vila e jogue no seu próprio ritmo.',
+        theme: { c1: '#14532d', c2: '#166534', c3: '#0f172a', accent: '#4ade80', symbol: 'leaf' }
+      },
+      {
+        id: 'super-mario-world',
+        title: 'Super Mario World',
+        genres: ['Plataforma', 'Aventura'],
+        platforms: ['Consoles antigos', 'Super Nintendo', 'Nintendo Switch'],
+        modes: ['Sozinho', 'Cooperativo com amigos'],
+        duration: 'Até 10 horas',
+        durationLabel: '6–10 horas',
+        tags: ['Clássico', 'Carismático', 'Fases secretas'],
+        avoidFlags: [],
+        storyRich: false,
+        inQuizPool: true,
+        similarTo: ['celeste', 'donkey-kong-country', 'chrono-trigger', 'super-mario-64'],
+        description: 'Um dos maiores clássicos de todos os tempos. Acompanhe Mario e Yoshi pela Ilha dos Dinossauros descobrindo caminhos secretos, poderes divertidos e fases inesquecíveis.',
+        theme: { c1: '#7f1d1d', c2: '#9a3412', c3: '#1e1b4b', accent: '#facc15', symbol: 'star' }
+      },
+      {
+        id: 'elden-ring',
+        title: 'Elden Ring',
+        genres: ['RPG', 'Ação', 'Aventura'],
+        platforms: ['PC', 'PlayStation', 'Xbox'],
+        modes: ['Sozinho', 'Cooperativo com amigos'],
+        duration: 'Mais de 30 horas',
+        durationLabel: '60–100 horas',
+        tags: ['Desafiador', 'Mundo aberto', 'Fantasia sombria'],
+        avoidFlags: ['Violência intensa'],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['witcher-3', 'hollow-knight', 'god-of-war-ragnarok', 'hades'],
+        description: 'Cavalgue pelas Terras Intermédias em um mundo aberto monumental. Enfrente chefes lendários, personalize seu estilo de combate e desvende mistérios ancestrais.',
+        theme: { c1: '#422006', c2: '#1e1b4b', c3: '#09090b', accent: '#fbbf24', symbol: 'ring' }
+      },
+      {
+        id: 'forza-horizon-5',
+        title: 'Forza Horizon 5',
+        genres: ['Corrida', 'Esportes'],
+        platforms: ['PC', 'Xbox'],
+        modes: ['Sozinho', 'Cooperativo com amigos', 'Competitivo online'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '20–30 horas',
+        tags: ['Velocidade', 'Mundo aberto', 'Visual incrível'],
+        avoidFlags: ['Competição online'],
+        storyRich: false,
+        inQuizPool: true,
+        similarTo: ['rocket-league', 'gran-turismo-7', 'mario-kart'],
+        description: 'Explore as paisagens vibrantes do México ao volante de centenas de carros incríveis. Corra em desertos, selvas, praias e festivais de velocidade.',
+        theme: { c1: '#9a3412', c2: '#7c2d12', c3: '#1e1b4b', accent: '#fb923c', symbol: 'car' }
+      },
+      {
+        id: 'civilization-vi',
+        title: 'Civilization VI',
+        genres: ['Estratégia', 'Simulação'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho', 'Competitivo online'],
+        duration: 'Mais de 30 horas',
+        durationLabel: '30–100+ horas',
+        tags: ['Planejamento', 'Turnos', 'Histórico'],
+        avoidFlags: [],
+        storyRich: false,
+        inQuizPool: true,
+        similarTo: ['xcom-2', 'stardew-valley', 'baldur-gate-3'],
+        description: 'Lidere sua civilização da Idade da Pedra até a Era Espacial. Construa cidades, negocie com líderes mundiais e busque a vitória pela ciência, cultura ou diplomacia.',
+        theme: { c1: '#1e3a8a', c2: '#4c1d95', c3: '#0f172a', accent: '#60a5fa', symbol: 'compass' }
+      },
+      {
+        id: 'resident-evil-4',
+        title: 'Resident Evil 4 Remake',
+        genres: ['Terror', 'Ação', 'Aventura'],
+        platforms: ['PC', 'PlayStation', 'Xbox'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '14–18 horas',
+        tags: ['Suspense', 'Sobrevivência', 'Intenso'],
+        avoidFlags: ['Terror', 'Violência intensa'],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['alan-wake-2', 'dead-space', 'god-of-war-ragnarok'],
+        description: 'Leon S. Kennedy é enviado a uma vila isolada na Europa para resgatar a filha do presidente. Ação tática, gerenciamento de recursos e tensão constante.',
+        theme: { c1: '#450a0a', c2: '#1f2937', c3: '#030712', accent: '#f87171', symbol: 'skull' }
+      },
+      {
+        id: 'hades',
+        title: 'Hades',
+        genres: ['Ação', 'RPG'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '20–25 horas',
+        tags: ['Ritmo acelerado', 'Mitologia', 'Rejogável'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['hollow-knight', 'cuphead', 'celeste', 'elden-ring'],
+        description: 'Desafie o deus dos mortos enquanto luta para escapar do Submundo usando bênçãos dos deuses do Olimpo. Cada tentativa traz novas combinações e diálogos brilhantes.',
+        theme: { c1: '#7f1d1d', c2: '#581c87', c3: '#09090b', accent: '#fb7185', symbol: 'flame' }
+      },
+      {
+        id: 'it-takes-two',
+        title: 'It Takes Two',
+        genres: ['Aventura', 'Plataforma', 'Quebra-cabeça'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Cooperativo com amigos'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '12–14 horas',
+        tags: ['Cooperativo', 'Criativo', 'Emocionante'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['portal-2', 'super-mario-world', 'celeste'],
+        description: 'Uma aventura feita exclusivamente para duas pessoas. Em cada fase você ganha novas mecânicas malucas para cooperar e superar obstáculos em uma história cativante.',
+        theme: { c1: '#6d28d9', c2: '#be185d', c3: '#0f172a', accent: '#f472b6', symbol: 'heart' }
+      },
+      {
+        id: 'chrono-trigger',
+        title: 'Chrono Trigger',
+        genres: ['RPG', 'Aventura'],
+        platforms: ['Consoles antigos', 'Super Nintendo', 'PlayStation 1', 'PC'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '20–25 horas',
+        tags: ['Viagem no tempo', 'Clássico', 'Trilha épica'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['persona-5-royal', 'witcher-3', 'super-mario-world'],
+        description: 'Um RPG lendário sobre viagem no tempo, amizade e múltiplos finais. Viaje da pré-história ao futuro apocalíptico para salvar o planeta.',
+        theme: { c1: '#312e81', c2: '#0f766e', c3: '#09090b', accent: '#2dd4bf', symbol: 'clock' }
+      },
+      {
+        id: 'celeste',
+        title: 'Celeste',
+        genres: ['Plataforma', 'Aventura'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'Até 10 horas',
+        durationLabel: '7–10 horas',
+        tags: ['Superação', 'Controles perfeitos', 'Emocionante'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['hollow-knight', 'super-mario-world', 'cuphead'],
+        description: 'Ajude Madeline a escalar a Montanha Celeste enfrentando desafios de plataforma precisos e uma história sensível sobre ansiedade e superação.',
+        theme: { c1: '#1d4ed8', c2: '#7e22ce', c3: '#0f172a', accent: '#93c5fd', symbol: 'mountain' }
+      },
+      {
+        id: 'god-of-war-ragnarok',
+        title: 'God of War Ragnarök',
+        genres: ['Ação', 'Aventura', 'RPG'],
+        platforms: ['PlayStation', 'PC'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '25–30 horas',
+        tags: ['Cinematográfico', 'Mitologia nórdica', 'Combate épico'],
+        avoidFlags: ['Violência intensa'],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['witcher-3', 'elden-ring', 'resident-evil-4'],
+        description: 'Kratos e Atreus viajam pelos Nove Reinos em busca de respostas enquanto as forças asgardianas se preparam para a batalha profetizada que encerrará o mundo.',
+        theme: { c1: '#0c4a6e', c2: '#334155', c3: '#020617', accent: '#7dd3fc', symbol: 'axe' }
+      },
+      {
+        id: 'cuphead',
+        title: 'Cuphead',
+        genres: ['Ação', 'Plataforma'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho', 'Cooperativo com amigos'],
+        duration: 'Até 10 horas',
+        durationLabel: '8–10 horas',
+        tags: ['Visual retrô', 'Chefes criativos', 'Desafiador'],
+        avoidFlags: [],
+        storyRich: false,
+        inQuizPool: true,
+        similarTo: ['hollow-knight', 'hades', 'celeste', 'super-mario-world'],
+        description: 'Inspirado nos desenhos animados dos anos 1930, com trilha jazz e animações feitas à mão. Enfrente chefes extravagantes sozinho ou em dupla local.',
+        theme: { c1: '#713f12', c2: '#991b1b', c3: '#1c1917', accent: '#fde047', symbol: 'bolt' }
+      },
+      {
+        id: 'persona-5-royal',
+        title: 'Persona 5 Royal',
+        genres: ['RPG', 'Aventura', 'Simulação'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'Mais de 30 horas',
+        durationLabel: '80–100 horas',
+        tags: ['Estiloso', 'Vida escolar', 'Trilha incrível'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: true,
+        similarTo: ['chrono-trigger', 'witcher-3', 'baldur-gate-3'],
+        description: 'Divida seu tempo entre a vida de estudante em Tóquio e invasões noturnas ao subconsciente de vilões corruptos com os Ladrões-Fantasma.',
+        theme: { c1: '#991b1b', c2: '#111827', c3: '#09090b', accent: '#f43f5e', symbol: 'mask' }
+      },
+      // Jogos extras para enriquecer recomendações e seções
+      {
+        id: 'baldur-gate-3',
+        title: "Baldur's Gate 3",
+        genres: ['RPG', 'Estratégia', 'Aventura'],
+        platforms: ['PC', 'PlayStation', 'Xbox'],
+        modes: ['Sozinho', 'Cooperativo com amigos'],
+        duration: 'Mais de 30 horas',
+        durationLabel: '75–100 horas',
+        tags: ['Escolhas livres', 'Fantasia', 'Tático'],
+        avoidFlags: ['Violência intensa'],
+        storyRich: true,
+        inQuizPool: false,
+        similarTo: ['witcher-3', 'persona-5-royal', 'civilization-vi'],
+        description: 'Reúna seu grupo e retorne aos Reinos Esquecidos em uma história de amizade, traição e sobrevivência com liberdade absurda de decisões.',
+        theme: { c1: '#581c87', c2: '#312e81', c3: '#09090b', accent: '#e879f9', symbol: 'dice' }
+      },
+      {
+        id: 'outer-wilds',
+        title: 'Outer Wilds',
+        genres: ['Aventura', 'Quebra-cabeça'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '15–20 horas',
+        tags: ['Mistério espacial', 'Exploração', 'Inesquecível'],
+        avoidFlags: [],
+        storyRich: true,
+        inQuizPool: false,
+        similarTo: ['portal-2', 'hollow-knight', 'celeste'],
+        description: 'Explore um sistema solar preso em um ciclo temporal de 22 minutos. Sua única arma é a curiosidade para desvendar os segredos de uma civilização antiga.',
+        theme: { c1: '#0f172a', c2: '#0e7490', c3: '#1e1b4b', accent: '#22d3ee', symbol: 'planet' }
+      },
+      {
+        id: 'dave-the-diver',
+        title: 'Dave the Diver',
+        genres: ['Simulação', 'Aventura', 'RPG'],
+        platforms: ['PC', 'PlayStation', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '20–25 horas',
+        tags: ['Relaxante', 'Divertido', 'Surpreendente'],
+        avoidFlags: [],
+        storyRich: false,
+        inQuizPool: false,
+        similarTo: ['stardew-valley', 'hades'],
+        description: 'De dia, mergulhe no fundo do mar para capturar peixes raros. À noite, administre um restaurante de sushi badalado cheio de personagens carismáticos.',
+        theme: { c1: '#0369a1', c2: '#1d4ed8', c3: '#0c4a6e', accent: '#38bdf8', symbol: 'wave' }
+      },
+      {
+        id: 'rocket-league',
+        title: 'Rocket League',
+        genres: ['Esportes', 'Corrida'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Cooperativo com amigos', 'Competitivo online'],
+        duration: 'Até 10 horas',
+        durationLabel: 'Partidas de 5 min',
+        tags: ['Partidas rápidas', 'Competitivo', 'Física maluca'],
+        avoidFlags: ['Competição online'],
+        storyRich: false,
+        inQuizPool: false,
+        similarTo: ['forza-horizon-5', 'mario-kart'],
+        description: 'Futebol com carros a jato! Fácil de aprender, impossível de largar. Jogue partidas rápidas de 5 minutos com amigos ou desafie jogadores do mundo todo.',
+        theme: { c1: '#1e40af', c2: '#c2410c', c3: '#0f172a', accent: '#60a5fa', symbol: 'ball' }
+      },
+      {
+        id: 'alan-wake-2',
+        title: 'Alan Wake 2',
+        genres: ['Terror', 'Aventura'],
+        platforms: ['PC', 'PlayStation', 'Xbox'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '18–22 horas',
+        tags: ['Suspense psicológico', 'Narrativa densa', 'Visual'],
+        avoidFlags: ['Terror', 'Violência intensa'],
+        storyRich: true,
+        inQuizPool: false,
+        similarTo: ['resident-evil-4', 'witcher-3'],
+        description: 'Dois protagonistas presos em um mistério sobrenatural que mistura investigação criminal, ficção e pesadelos em uma cidade enevoada.',
+        theme: { c1: '#18181b', c2: '#4c1d95', c3: '#09090b', accent: '#a78bfa', symbol: 'lamp' }
+      },
+      {
+        id: 'donkey-kong-country',
+        title: 'Donkey Kong Country',
+        genres: ['Plataforma', 'Aventura'],
+        platforms: ['Consoles antigos', 'Super Nintendo', 'Nintendo Switch'],
+        modes: ['Sozinho', 'Cooperativo com amigos'],
+        duration: 'Até 10 horas',
+        durationLabel: '5–8 horas',
+        tags: ['Clássico', 'Trilha marcante', 'Nostalgia'],
+        avoidFlags: [],
+        storyRich: false,
+        inQuizPool: false,
+        similarTo: ['super-mario-world', 'celeste'],
+        description: 'Um clássico eterno do Super Nintendo. Corra por selvas, minas e geleiras para recuperar as bananas roubadas ao som de uma trilha sonora inesquecível.',
+        theme: { c1: '#14532d', c2: '#713f12', c3: '#0f172a', accent: '#a3e635', symbol: 'leaf' }
+      },
+      {
+        id: 'super-mario-64',
+        title: 'Super Mario 64',
+        genres: ['Plataforma', 'Aventura'],
+        platforms: ['Consoles antigos', 'Nintendo 64', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'De 10 a 30 horas',
+        durationLabel: '12–15 horas',
+        tags: ['Revolucionário', 'Exploração 3D', 'Clássico'],
+        avoidFlags: [],
+        storyRich: false,
+        inQuizPool: false,
+        similarTo: ['super-mario-world', 'celeste'],
+        description: 'Salte para dentro dos quadros do castelo da Princesa Peach para coletar estrelas em mundos cheios de segredos e plataformas icônicas.',
+        theme: { c1: '#1e3a8a', c2: '#991b1b', c3: '#0f172a', accent: '#fbbf24', symbol: 'star' }
+      },
+      {
+        id: 'xcom-2',
+        title: 'XCOM 2',
+        genres: ['Estratégia', 'Ação'],
+        platforms: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch'],
+        modes: ['Sozinho'],
+        duration: 'Mais de 30 horas',
+        durationLabel: '30–40 horas',
+        tags: ['Tático', 'Turnos', 'Ficção científica'],
+        avoidFlags: ['Violência intensa'],
+        storyRich: false,
+        inQuizPool: false,
+        similarTo: ['civilization-vi', 'baldur-gate-3'],
+        description: 'Comande a resistência humana contra uma invasão alienígena em combates por turnos onde cada movimento pode salvar ou custar a vida do seu esquadrão.',
+        theme: { c1: '#111827', c2: '#0f766e', c3: '#030712', accent: '#2dd4bf', symbol: 'shield' }
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * ESTADO GLOBAL DA APLICAÇÃO (PERSISTIDO NO LOCALSTORAGE)
+     * =========================================================================
+     */
+
+    const defaultState = {
+      view: 'landing', // 'landing' | 'quiz' | 'recommendations'
+      quizStep: 1, // 1 a 4
+      preferences: {
+        platforms: [],
+        retroConsoles: [],
+        platformUnknown: false,
+        genres: [],
+        genresSkipByGames: false,
+        companions: [],
+        durations: [],
+        avoids: [],
+      },
+      // Avaliações de jogos: { [gameId]: 'liked' | 'disliked' | 'want' | 'unknown' | 'neutral' }
+      ratings: {},
+      // Lista de jogos salvos ("Minha lista")
+      savedList: [],
+      // Inclusões feitas pelo questionário, para desfazer sem apagar salvamentos manuais.
+      quizSavedIds: [],
+      // Jogos ocultados com "Não combina comigo"
+      dismissedIds: [],
+      // Filtros rápidos temporários na tela de recomendações (não alteram o questionário)
+      quickFilters: [],
+      // Índices dos 8 jogos exibidos atualmente na Etapa 3
+      quizGameIds: [],
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const initial = structuredClone(defaultState);
+          initial.quizGameIds = GAMES.filter(g => g.inQuizPool).slice(0, 8).map(g => g.id);
+          return initial;
+        }
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          preferences: {
+            ...defaultState.preferences,
+            ...(parsed.preferences || {}),
+          },
+          quickFilters: [], // Filtros rápidos são sempre temporários
+          quizSavedIds: parsed.quizSavedIds || Object.entries(parsed.ratings || {})
+            .filter(([id, rating]) => rating === 'want' && (parsed.savedList || []).includes(id))
+            .map(([id]) => id),
+        };
+      } catch (e) {
+        const fallback = structuredClone(defaultState);
+        fallback.quizGameIds = GAMES.filter(g => g.inQuizPool).slice(0, 8).map(g => g.id);
+        return fallback;
+      }
+    }
+
+    let state = loadState();
+    let lastScrollY = 0;
+
+    function saveState() {
+      try {
+        const toSave = { ...state, quickFilters: [] };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (e) {
+        // Silencia erro caso localStorage esteja indisponível
+      }
+    }
+
+    /**
+     * =========================================================================
+     * ÍCONES SVG E ARTES ILUSTRATIVAS DAS CAPAS
+     * =========================================================================
+     */
+
+    function getIcon(name, className = 'w-5 h-5') {
+      const icons = {
+        logo: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M12 2l.7 1.8L14.5 4.5l-1.8.7L12 7l-.7-1.8L9.5 4.5l1.8-.7L12 2z" fill="currentColor" stroke="none"/></svg>`,
+        check: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        monitor: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+        gamepad: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>`,
+        xbox: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M7.5 7.5c2 2 7 7 9 9"/><path d="M16.5 7.5c-2 2-7 7-9 9"/></svg>`,
+        switch: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="7" height="14" rx="3"/><rect x="14" y="5" width="7" height="14" rx="3"/><circle cx="6.5" cy="9.5" r="1" fill="currentColor"/><circle cx="17.5" cy="14.5" r="1" fill="currentColor"/></svg>`,
+        retro: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h4M9 10v4"/><circle cx="16" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="13" r="1" fill="currentColor"/></svg>`,
+        clock: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>`,
+        user: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+        users: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+        book: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+        sparkle: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>`,
+        bookmark: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+        bookmarkFill: `<svg class="${className}" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+        sliders: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
+        arrowRight: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+        arrowLeft: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`,
+        close: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+        refresh: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
+        thumbUp: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`,
+        thumbDown: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>`,
+        dots: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>`,
+        trash: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>`,
+        eyeOff: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`,
+        checkCircle: `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+      };
+      return icons[name] || icons.sparkle;
+    }
+
+    function getCoverSymbolSvg(symbol, color) {
+      const common = `stroke="${color}" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"`;
+      switch (symbol) {
+        case 'sword': return `<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2" ${common}/>`;
+        case 'crown': return `<path d="M2 18L4 7l5 4 3-6 3 6 5-4 2 11H2z" ${common}/>`;
+        case 'portal': return `<ellipse cx="12" cy="12" rx="5" ry="9" ${common}/><ellipse cx="12" cy="12" rx="9" ry="4" opacity="0.35" stroke="${color}" fill="none" stroke-width="1.5"/>`;
+        case 'leaf': return `<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" ${common}/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" ${common}/>`;
+        case 'star': return `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" ${common}/>`;
+        case 'ring': return `<circle cx="12" cy="12" r="7" ${common}/><circle cx="12" cy="12" r="4" opacity="0.35" stroke="${color}" fill="none" stroke-width="1.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" ${common}/>`;
+        case 'car': return `<path d="M5 17H3v-5l2-5h14l2 5v5h-2M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M9 17h6" ${common}/>`;
+        case 'compass': return `<circle cx="12" cy="12" r="9" ${common}/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" ${common}/>`;
+        case 'skull': return `<circle cx="12" cy="10" r="6" ${common}/><path d="M9 16v3h6v-3M10 10h.01M14 10h.01" ${common}/>`;
+        case 'flame': return `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" ${common}/>`;
+        case 'heart': return `<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" ${common}/>`;
+        case 'clock': return `<circle cx="12" cy="12" r="9" ${common}/><polyline points="12 7 12 12 16 14" ${common}/>`;
+        case 'mountain': return `<path d="M8 21l4-9 4 9M2 21l7-14 4 8 3-5 6 11H2z" ${common}/>`;
+        case 'axe': return `<path d="M14 12l-8.5 8.5a2.12 2.12 0 1 1-3-3L11 9M15 13L9 7l4-4 6 6-4 4z" ${common}/>`;
+        case 'bolt': return `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" ${common}/>`;
+        case 'mask': return `<path d="M4 7c0-2 3.5-3 8-3s8 1 8 3v4c0 5-3.5 9-8 9s-8-4-8-9V7z" ${common}/><path d="M8 11h2M14 11h2" ${common}/>`;
+        case 'planet': return `<circle cx="12" cy="12" r="6" ${common}/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-25 12 12)" ${common}/>`;
+        default: return `<polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2" ${common}/>`;
+      }
+    }
+
+    /**
+     * Renderiza uma capa ilustrativa SVG/CSS de alta qualidade com o título sempre legível
+     */
+    function renderGameCover(game, heightClass = 'h-48', showGenreBadge = true) {
+      const { c1, c2, c3, accent, symbol } = game.theme;
+      return `
+        <div class="relative ${heightClass} w-full overflow-hidden rounded-t-2xl cover-shine select-none"
+             style="background: linear-gradient(135deg, ${c1} 0%, ${c2} 52%, ${c3} 100%);">
+          <!-- Camada geométrica SVG ilustrativa -->
+          <svg class="absolute inset-0 w-full h-full opacity-40" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <radialGradient id="glow-${game.id}" cx="75%" cy="28%" r="60%">
+                <stop offset="0%" stop-color="${accent}" stop-opacity="0.55" />
+                <stop offset="100%" stop-color="${accent}" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <rect width="320" height="180" fill="url(#glow-${game.id})" />
+            <circle cx="255" cy="45" r="78" fill="none" stroke="${accent}" stroke-opacity="0.18" stroke-width="1.5" />
+            <circle cx="255" cy="45" r="46" fill="none" stroke="${accent}" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="6 6" />
+            <g transform="translate(205, 18) scale(3.5)">
+              ${getCoverSymbolSvg(symbol, accent)}
+            </g>
+          </svg>
+
+          <!-- Selo discreto do gênero principal -->
+          ${showGenreBadge ? `
+            <div class="absolute top-3 left-3 z-10 flex items-center gap-1.5">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide bg-slate-950/70 backdrop-blur-md text-slate-100 border border-white/10">
+                ${game.genres[0]}
+              </span>
+            </div>
+          ` : ''}
+
+          <!-- Título sempre legível sobre o degradê inferior -->
+          <div class="absolute bottom-3 left-3.5 right-3.5 z-10">
+            <h3 class="text-white font-bold text-base sm:text-lg leading-tight drop-shadow-md">
+              ${game.title}
+            </h3>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * LÓGICA INTERNA DE RECOMENDAÇÃO (SEM EXIBIR PONTOS OU TERMOS TÉCNICOS)
+     * =========================================================================
+     */
+
+    function hasFewAnswers() {
+      const p = state.preferences;
+      const ratedCount = Object.values(state.ratings).filter(v => v && v !== 'unknown').length;
+      const answeredGroups =
+        (p.platforms.length > 0 ? 1 : 0) +
+        (p.genres.length > 0 ? 1 : 0) +
+        (ratedCount > 0 ? 1 : 0) +
+        (p.companions.length > 0 || p.durations.length > 0 ? 1 : 0);
+      return answeredGroups < 2;
+    }
+
+    function getLikedGameIds() {
+      return Object.entries(state.ratings)
+        .filter(([, val]) => val === 'liked')
+        .map(([id]) => id);
+    }
+
+    function getSelectedPlatforms() {
+      const p = state.preferences;
+      if (p.platformUnknown) return [];
+      return p.platforms.flatMap(platform => platform === 'Consoles antigos'
+        ? (p.retroConsoles.length ? p.retroConsoles : RETRO_CONSOLES.map(console => console.id))
+        : [platform]);
+    }
+
+    function passesPreferences(game) {
+      const platforms = getSelectedPlatforms();
+      if (platforms.length && !platforms.some(platform => game.platforms.includes(platform))) return false;
+      const avoids = state.preferences.avoids.filter(value => value !== 'Nenhuma preferência');
+      return !game.avoidFlags.some(flag => avoids.includes(flag));
+    }
+
+    function gameSimilarity(a, b) {
+      if (a.similarTo?.includes(b.id) || b.similarTo?.includes(a.id)) return 1;
+      const genres = new Set([...a.genres, ...b.genres]);
+      return genres.size ? a.genres.filter(genre => b.genres.includes(genre)).length / genres.size : 0;
+    }
+
+    function setGameRating(gameId, value, toggle = false) {
+      const previous = state.ratings[gameId];
+      const next = toggle && previous === value ? undefined : value;
+      if (previous === 'want' && next !== 'want' && state.quizSavedIds.includes(gameId)) {
+        state.savedList = state.savedList.filter(id => id !== gameId);
+        state.quizSavedIds = state.quizSavedIds.filter(id => id !== gameId);
+      }
+      if (next) state.ratings[gameId] = next;
+      else delete state.ratings[gameId];
+      if (next === 'want' && !state.savedList.includes(gameId)) {
+        state.savedList.push(gameId);
+        state.quizSavedIds.push(gameId);
+      } else if (['liked', 'neutral', 'disliked'].includes(next)) {
+        state.savedList = state.savedList.filter(id => id !== gameId);
+        state.quizSavedIds = state.quizSavedIds.filter(id => id !== gameId);
+      }
+    }
+
+    function toggleSavedGame(gameId) {
+      const exists = state.savedList.includes(gameId);
+      state.savedList = exists ? state.savedList.filter(id => id !== gameId) : [...state.savedList, gameId];
+      state.quizSavedIds = state.quizSavedIds.filter(id => id !== gameId);
+      if (exists && state.ratings[gameId] === 'want') delete state.ratings[gameId];
+      return exists;
+    }
+
+    function scoreGame(game) {
+      const p = state.preferences;
+      let score = 0;
+      const reasons = [];
+
+      // 1. Plataforma
+      if (!p.platformUnknown && p.platforms.length > 0) {
+        const matchedPlatforms = getSelectedPlatforms().filter(pl => game.platforms.includes(pl));
+        if (matchedPlatforms.length > 0) {
+          score += 20;
+          const platName = matchedPlatforms[0];
+          reasons.push(`Disponível para ${platName}`);
+        }
+      }
+
+      // 2. Gêneros
+      if (p.genres.length > 0) {
+        const matchedGenres = game.genres.filter(g => p.genres.includes(g));
+        if (matchedGenres.length > 0) {
+          score += matchedGenres.length * 16;
+          reasons.push(`Combina com seu gosto por ${matchedGenres.slice(0, 2).join(' e ')}`);
+        }
+      }
+
+      // 3. Companhia
+      if (p.companions.length > 0 && !p.companions.includes('Sem preferência')) {
+        const matchedModes = game.modes.filter(m => p.companions.includes(m));
+        if (matchedModes.length > 0) {
+          score += 12;
+          reasons.push(`Ótimo para jogar ${matchedModes[0].toLowerCase()}`);
+        }
+      }
+
+      // 4. Duração
+      if (p.durations.length > 0 && !p.durations.includes('Sem preferência')) {
+        if (p.durations.includes(game.duration)) {
+          score += 10;
+          reasons.push(`Duração dentro do que você procura (${game.durationLabel})`);
+        }
+      }
+
+      // Restrições são aplicadas antes da pontuação. Avaliações ajustam a afinidade.
+      let similarToTitle = null;
+      let strongestLike = 0;
+      let wantedTitle = null;
+      let strongestWant = 0;
+      for (const [id, rating] of Object.entries(state.ratings)) {
+        const reference = GAMES.find(g => g.id === id);
+        if (!reference || !['liked', 'want', 'disliked'].includes(rating)) continue;
+        const similarity = id === game.id ? 1 : gameSimilarity(reference, game);
+        score += similarity * ({ liked: 24, want: 12, disliked: -20 }[rating]);
+        if (rating === 'liked' && id !== game.id && similarity > strongestLike) {
+          strongestLike = similarity;
+          similarToTitle = reference.title;
+        }
+        if (rating === 'want' && similarity > strongestWant) {
+          strongestWant = similarity;
+          wantedTitle = reference.title;
+        }
+      }
+      if (similarToTitle) {
+        reasons.unshift(`Parecido com ${similarToTitle}, que você gostou`);
+      } else if (wantedTitle) {
+        reasons.unshift(wantedTitle === game.title ? 'Você marcou que quer jogar este jogo'
+          : `Tem características em comum com ${wantedTitle}, que você quer jogar`);
+      }
+
+      // Motivo padrão caso não haja nenhum específico
+      if (reasons.length === 0) {
+        reasons.push(`Ótima porta de entrada para ${game.genres[0].toLowerCase()} e ${game.tags[0].toLowerCase()}`);
+      }
+
+      return { score, reasons, shortReason: reasons[0], similarToTitle };
+    }
+
+    function passesQuickFilters(game) {
+      const filters = state.quickFilters;
+      if (filters.length === 0) return true;
+
+      return filters.every(f => {
+        if (f === 'curto') return game.duration === 'Até 10 horas';
+        if (f === 'sozinho') return game.modes.includes('Sozinho');
+        if (f === 'amigos') return game.modes.includes('Cooperativo com amigos');
+        if (f === 'historia') return game.storyRich;
+        if (f === 'surpreenda') {
+          const matchedGenres = game.genres.some(g => state.preferences.genres.includes(g));
+          return state.preferences.genres.length === 0 ? true : !matchedGenres;
+        }
+        return true;
+      });
+    }
+
+    function buildRecommendationSections() {
+      const likedIds = getLikedGameIds();
+      const candidates = GAMES.filter(g => {
+        if (state.dismissedIds.includes(g.id)) return false;
+        if (['liked', 'neutral', 'disliked'].includes(state.ratings[g.id])) return false;
+        return passesPreferences(g) && passesQuickFilters(g);
+      }).map(g => ({ game: g, meta: scoreGame(g) }))
+        .sort((a, b) => b.meta.score - a.meta.score);
+
+      const used = new Set();
+
+      // Seção 1: Mais a sua cara
+      const bestMatch = candidates.slice(0, 6);
+      bestMatch.forEach(item => used.add(item.game.id));
+
+      // Seção 2: Parecidos com os que você gostou (oculta se não houver gostos positivos)
+      const similar = likedIds.length > 0
+        ? candidates.filter(item => item.meta.similarToTitle && !used.has(item.game.id)).slice(0, 6)
+        : [];
+      similar.forEach(item => used.add(item.game.id));
+
+      // Descoberta de outros gêneros, mantendo todas as restrições e a ordem de afinidade.
+      const familiarGenres = new Set(state.preferences.genres);
+      Object.entries(state.ratings).filter(([, rating]) => ['liked', 'want'].includes(rating))
+        .forEach(([id]) => GAMES.find(game => game.id === id)?.genres.forEach(genre => familiarGenres.add(genre)));
+      const outside = candidates
+        .filter(item => !used.has(item.game.id) &&
+          (!familiarGenres.size || !item.game.genres.some(genre => familiarGenres.has(genre))))
+        .slice(0, 4);
+
+      return {
+        bestMatch,
+        similar,
+        outside,
+        totalCount: bestMatch.length + similar.length + outside.length,
+        hasLiked: likedIds.length > 0
+      };
+    }
+
+    /**
+     * =========================================================================
+     * SISTEMA DE TOAST (FEEDBACK COM DESFAZER)
+     * =========================================================================
+     */
+
+    let toastTimer = null;
+    function showToast(message, actionLabel = null, onAction = null) {
+      const root = document.getElementById('toast-root');
+      root.innerHTML = '';
+
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-surface border border-accent-500/40 shadow-2xl shadow-black/50 text-sm text-slate-100 fade-in';
+      el.innerHTML = `
+        <span class="flex items-center gap-2">
+          <span class="text-accent-400">${getIcon('sparkle', 'w-4 h-4')}</span>
+          <span>${message}</span>
+        </span>
+        ${actionLabel ? `
+          <button id="toast-action-btn" class="px-3 py-1 rounded-lg bg-accent-600 hover:bg-accent-500 text-white font-semibold text-xs transition shrink-0">
+            ${actionLabel}
+          </button>
+        ` : ''}
+      `;
+      root.appendChild(el);
+
+      if (actionLabel && onAction) {
+        document.getElementById('toast-action-btn').addEventListener('click', () => {
+          onAction();
+          root.innerHTML = '';
+        });
+      }
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        if (root.contains(el)) root.innerHTML = '';
+      }, 5000);
+    }
+
+    /**
+     * =========================================================================
+     * RENDERIZAÇÃO DAS TELAS
+     * =========================================================================
+     */
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.view === 'landing') {
+        app.innerHTML = renderLanding();
+      } else if (state.view === 'quiz') {
+        app.innerHTML = renderQuiz();
+      } else {
+        app.innerHTML = renderRecommendations();
+      }
+      bindEvents();
+    }
+
+    // 1. TELA DE APRESENTAÇÃO
+    function renderLanding() {
+      const previewGames = GAMES.slice(0, 4);
+      return `
+        <div class="flex-1 flex flex-col">
+          <!-- Cabeçalho simples -->
+          <header class="w-full max-w-6xl mx-auto px-5 py-6 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-500 to-accent-700 flex items-center justify-center text-white shadow-lg shadow-accent-600/30">
+                ${getIcon('logo', 'w-6 h-6')}
+              </div>
+              <span class="text-xl font-bold tracking-tight text-white">Próximo Jogo</span>
+            </div>
+          </header>
+
+          <!-- Conteúdo principal -->
+          <main class="flex-1 w-full max-w-6xl mx-auto px-5 py-8 md:py-16 flex flex-col lg:flex-row items-center gap-12">
+            <div class="flex-1 text-center lg:text-left fade-in">
+              <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-accent-600/15 border border-accent-500/30 text-accent-400 text-xs font-semibold mb-6">
+                ${getIcon('sparkle', 'w-3.5 h-3.5')}
+                Catálogo personalizado para você
+              </span>
+              <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.1] mb-5">
+                Seu próximo jogo começa aqui.
+              </h1>
+              <p class="text-lg sm:text-xl text-slate-300 max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed">
+                Conte um pouco sobre o que você gosta e descubra jogos que combinam com você.
+              </p>
+
+              <div class="flex flex-col items-center lg:items-start gap-3">
+                <button data-action="start-quiz"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-accent-600 to-accent-500 hover:from-accent-500 hover:to-accent-400 text-white font-bold text-base shadow-xl shadow-accent-600/30 transition transform hover:-translate-y-0.5 active:translate-y-0">
+                  <span>Descobrir meu próximo jogo</span>
+                  ${getIcon('arrowRight', 'w-5 h-5')}
+                </button>
+                <p class="text-sm text-slate-400">
+                  Poucas perguntas. Você pode ajustar suas preferências depois.
+                </p>
+              </div>
+            </div>
+
+            <!-- Vitrine ilustrativa de capas -->
+            <div class="flex-1 w-full max-w-md lg:max-w-lg grid grid-cols-2 gap-4 fade-in">
+              ${previewGames.map((game, idx) => `
+                <div class="rounded-2xl bg-surface border border-white/10 overflow-hidden shadow-2xl ${idx % 2 === 1 ? 'translate-y-4' : ''}">
+                  ${renderGameCover(game, 'h-36 sm:h-44', true)}
+                </div>
+              `).join('')}
+            </div>
+          </main>
+        </div>
+      `;
+    }
+
+    // 2. QUESTIONÁRIO (4 ETAPAS)
+    function renderQuiz() {
+      const step = state.quizStep;
+      const progress = (step / 4) * 100;
+
+      let stepTitle = '';
+      let stepSubtitle = '';
+      let stepContent = '';
+
+      if (step === 1) {
+        stepTitle = 'Onde você joga?';
+        stepSubtitle = 'Escolha uma ou mais plataformas. Você pode mudar isso quando quiser.';
+        stepContent = renderStep1Platforms();
+      } else if (step === 2) {
+        stepTitle = 'Quais estilos chamam sua atenção?';
+        stepSubtitle = 'Marque os gêneros que mais combinam com seu momento.';
+        stepContent = renderStep2Genres();
+      } else if (step === 3) {
+        stepTitle = 'O que você acha destes jogos?';
+        stepSubtitle = 'Marque apenas os que reconhecer. Não conhecer um jogo não conta como avaliação negativa.';
+        stepContent = renderStep3Games();
+      } else if (step === 4) {
+        stepTitle = 'Como você gosta de jogar?';
+        stepSubtitle = 'Defina companhia, duração ideal e se prefere evitar algum tipo de experiência.';
+        stepContent = renderStep4Style();
+      }
+
+      return `
+        <div class="min-h-screen flex flex-col">
+          <!-- Barra superior com progresso -->
+          <header class="sticky top-0 z-30 bg-bgDeep/85 backdrop-blur-xl border-b border-white/5">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+              <button data-action="go-landing" class="flex items-center gap-2 text-white font-bold">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-500 to-accent-700 flex items-center justify-center">
+                  ${getIcon('logo', 'w-5 h-5')}
+                </div>
+                <span class="hidden sm:inline">Próximo Jogo</span>
+              </button>
+
+              <div class="flex-1 max-w-sm">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
+                  <span>Etapa ${step} de 4</span>
+                  <span class="text-accent-400">${progress}%</span>
+                </div>
+                <div class="h-2 w-full rounded-full bg-surface overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-accent-600 to-accent-400 rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+                </div>
+              </div>
+
+              ${step > 1 ? `
+                <button data-action="go-recommendations" class="text-xs sm:text-sm font-semibold text-accent-400 hover:text-accent-300 whitespace-nowrap transition">
+                  Ver recomendações agora
+                </button>
+              ` : `<div class="w-8"></div>`}
+            </div>
+          </header>
+
+          <!-- Conteúdo da etapa -->
+          <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 fade-in">
+            <div class="mb-8">
+              <h1 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mb-2">${stepTitle}</h1>
+              <p class="text-slate-300 text-base sm:text-lg max-w-2xl">${stepSubtitle}</p>
+            </div>
+
+            ${stepContent}
+          </main>
+
+          <!-- Rodapé de navegação fixo -->
+          <footer class="sticky bottom-0 z-30 bg-bgDeep/90 backdrop-blur-xl border-t border-white/10">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+              <button data-action="quiz-back"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface hover:bg-surfaceHover text-slate-200 border border-white/10 text-sm font-semibold transition">
+                ${getIcon('arrowLeft', 'w-4 h-4')}
+                <span>Voltar</span>
+              </button>
+
+              <div class="flex items-center gap-2 sm:gap-3">
+                <button data-action="quiz-skip"
+                  class="px-4 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-surface text-sm font-medium transition">
+                  Pular esta etapa
+                </button>
+
+                ${step < 4 ? `
+                  <button data-action="quiz-next"
+                    class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-bold text-sm shadow-lg shadow-accent-600/25 transition">
+                    <span>Continuar</span>
+                    ${getIcon('arrowRight', 'w-4 h-4')}
+                  </button>
+                ` : `
+                  <button data-action="go-recommendations"
+                    class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-accent-600 to-accent-500 hover:from-accent-500 hover:to-accent-400 text-white font-bold text-sm shadow-lg shadow-accent-600/30 transition">
+                    <span>Ver minhas recomendações</span>
+                    ${getIcon('sparkle', 'w-4 h-4')}
+                  </button>
+                `}
+              </div>
+            </div>
+          </footer>
+        </div>
+      `;
+    }
+
+    function renderStep1Platforms() {
+      const p = state.preferences;
+      const showRetro = p.platforms.includes('Consoles antigos');
+
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          ${PLATFORMS.map(item => {
+            const selected = p.platforms.includes(item.id);
+            return `
+              <button data-action="toggle-platform" data-value="${item.id}" aria-pressed="${selected}"
+                class="relative text-left p-5 rounded-2xl border-2 transition flex items-start gap-4 ${
+                  selected
+                    ? 'bg-accent-600/15 border-accent-500 shadow-lg shadow-accent-600/15'
+                    : 'bg-surface border-white/10 hover:border-white/25 hover:bg-surfaceHover'
+                }">
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                  selected ? 'bg-accent-600 text-white' : 'bg-bgBase text-accent-400'
+                }">
+                  ${getIcon(item.icon, 'w-6 h-6')}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-white text-base">${item.label}</span>
+                    <span class="w-6 h-6 rounded-full flex items-center justify-center border ${
+                      selected ? 'bg-accent-500 border-accent-400 text-white' : 'border-white/20 text-transparent'
+                    }">
+                      ${getIcon('check', 'w-3.5 h-3.5')}
+                    </span>
+                  </div>
+                  <p class="text-sm text-slate-400 mt-1">${item.desc}</p>
+                  ${selected ? `<span class="inline-block mt-2 text-[11px] font-semibold text-accent-300 uppercase tracking-wider">Selecionado</span>` : ''}
+                </div>
+              </button>
+            `;
+          }).join('')}
+
+          <!-- Opção Ainda não sei -->
+          <button data-action="toggle-platform-unknown" aria-pressed="${p.platformUnknown}"
+            class="relative text-left p-5 rounded-2xl border-2 border-dashed transition flex items-start gap-4 ${
+              p.platformUnknown
+                ? 'bg-accent-600/15 border-accent-500'
+                : 'bg-surface/60 border-white/20 hover:border-white/40 hover:bg-surface'
+            }">
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+              p.platformUnknown ? 'bg-accent-600 text-white' : 'bg-bgBase text-slate-400'
+            }">
+              ${getIcon('sparkle', 'w-6 h-6')}
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-white text-base">Ainda não sei</span>
+                <span class="w-6 h-6 rounded-full flex items-center justify-center border ${
+                  p.platformUnknown ? 'bg-accent-500 border-accent-400 text-white' : 'border-white/20 text-transparent'
+                }">
+                  ${getIcon('check', 'w-3.5 h-3.5')}
+                </span>
+              </div>
+              <p class="text-sm text-slate-400 mt-1">Quero ver recomendações gerais primeiro</p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Expansão de Consoles Antigos -->
+        ${showRetro ? `
+          <div class="p-5 sm:p-6 rounded-2xl bg-surface border border-accent-500/35 fade-in">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-accent-300 mb-3">
+              Quais consoles antigos você prefere? (Opcional)
+            </h2>
+            <div class="flex flex-wrap gap-3">
+              ${RETRO_CONSOLES.map(rc => {
+                const active = p.retroConsoles.includes(rc.id);
+                return `
+                  <button data-action="toggle-retro" data-value="${rc.id}" aria-pressed="${active}"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold transition ${
+                      active
+                        ? 'bg-accent-600 text-white border-accent-400'
+                        : 'bg-bgBase text-slate-300 border-white/15 hover:border-accent-500/50'
+                    }">
+                    ${active ? getIcon('check', 'w-4 h-4') : ''}
+                    <span>${rc.label}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderStep2Genres() {
+      const p = state.preferences;
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mb-6">
+          ${GENRES.map(g => {
+            const selected = p.genres.includes(g.id);
+            return `
+              <button data-action="toggle-genre" data-value="${g.id}" aria-pressed="${selected}"
+                class="text-left p-4 rounded-2xl border-2 transition flex flex-col justify-between ${
+                  selected
+                    ? 'bg-accent-600/15 border-accent-500 shadow-lg shadow-accent-600/15'
+                    : 'bg-surface border-white/10 hover:border-white/25 hover:bg-surfaceHover'
+                }">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="font-bold text-white text-base">${g.id}</span>
+                  <span class="w-6 h-6 rounded-full flex items-center justify-center border shrink-0 ${
+                    selected ? 'bg-accent-500 border-accent-400 text-white' : 'border-white/20 text-transparent'
+                  }">
+                    ${getIcon('check', 'w-3.5 h-3.5')}
+                  </span>
+                </div>
+                <p class="text-sm text-slate-400">${g.desc}</p>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <button data-action="skip-by-games"
+          class="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl border border-dashed border-accent-500/50 bg-accent-600/10 hover:bg-accent-600/20 text-accent-200 font-semibold text-sm transition">
+          ${getIcon('sparkle', 'w-4 h-4')}
+          <span>Prefiro escolher pelos jogos que conheço</span>
+        </button>
+      `;
+    }
+
+    function renderStep3Games() {
+      const displayedGames = state.quizGameIds
+        .map(id => GAMES.find(g => g.id === id))
+        .filter(Boolean);
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <p class="text-sm text-slate-400">
+            Você já avaliou <strong class="text-white">${Object.keys(state.ratings).length}</strong> jogo(s) no total.
+          </p>
+          <button data-action="shuffle-quiz-games"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface hover:bg-surfaceHover border border-white/15 text-sm font-semibold text-slate-200 transition">
+            ${getIcon('refresh', 'w-4 h-4')}
+            <span>Mostrar outros jogos</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          ${displayedGames.map(game => {
+            const current = state.ratings[game.id] || null;
+            const opts = [
+              { id: 'liked', label: 'Gostei' },
+              { id: 'disliked', label: 'Não gostei' },
+              { id: 'want', label: 'Quero jogar' },
+              { id: 'unknown', label: 'Não conheço' },
+            ];
+            return `
+              <div class="rounded-2xl bg-surface border border-white/10 overflow-hidden flex flex-col">
+                ${renderGameCover(game, 'h-36', true)}
+                <div class="p-3.5 flex-1 flex flex-col justify-between gap-3">
+                  <div class="text-xs text-slate-400">${game.genres.slice(0, 2).join(' • ')}</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    ${opts.map(opt => {
+                      const active = current === opt.id;
+                      let activeCls = 'bg-accent-600 text-white border-accent-400';
+                      if (opt.id === 'liked') activeCls = 'bg-emerald-600/90 text-white border-emerald-400';
+                      if (opt.id === 'disliked') activeCls = 'bg-rose-600/90 text-white border-rose-400';
+                      if (opt.id === 'unknown') activeCls = 'bg-slate-600 text-white border-slate-400';
+
+                      return `
+                        <button data-action="rate-quiz-game" data-game="${game.id}" data-value="${opt.id}" aria-pressed="${active}"
+                          class="px-2 py-2 rounded-lg text-[11px] font-semibold border transition flex items-center justify-center gap-1 ${
+                            active
+                              ? activeCls
+                              : 'bg-bgBase text-slate-300 border-white/10 hover:border-white/25'
+                          }">
+                          ${active ? getIcon('check', 'w-3 h-3 shrink-0') : ''}
+                          <span class="truncate">${opt.label}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderStep4Style() {
+      const p = state.preferences;
+      const renderGroup = (title, subtitle, options, selectedList, action) => `
+        <section class="p-5 sm:p-6 rounded-2xl bg-surface border border-white/10">
+          <h2 class="text-lg font-bold text-white mb-1">${title}</h2>
+          <p class="text-sm text-slate-400 mb-4">${subtitle}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${options.map(opt => {
+              const selected = selectedList.includes(opt.id);
+              return `
+                <button data-action="${action}" data-value="${opt.id}" aria-pressed="${selected}"
+                  class="text-left p-4 rounded-xl border-2 transition flex flex-col gap-1 ${
+                    selected
+                      ? 'bg-accent-600/20 border-accent-500 text-white'
+                      : 'bg-bgBase border-white/10 text-slate-300 hover:border-white/25'
+                  }">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-sm">${opt.label}</span>
+                    <span class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                      selected ? 'bg-accent-500 border-accent-400 text-white' : 'border-white/20 text-transparent'
+                    }">
+                      ${getIcon('check', 'w-3 h-3')}
+                    </span>
+                  </div>
+                  <span class="text-xs text-slate-400">${opt.desc}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+
+      return `
+        <div class="flex flex-col gap-5">
+          ${renderGroup(
+            '1. Companhia',
+            'Você pode escolher mais de uma opção.',
+            COMPANION_OPTIONS,
+            p.companions,
+            'toggle-companion'
+          )}
+          ${renderGroup(
+            '2. Duração da campanha',
+            'Escolha o ritmo que cabe melhor na sua rotina.',
+            DURATION_OPTIONS,
+            p.durations,
+            'toggle-duration'
+          )}
+          ${renderGroup(
+            '3. O que prefere evitar? (Opcional)',
+            'Vamos deixar esses estilos fora do topo da sua lista.',
+            AVOID_OPTIONS,
+            p.avoids,
+            'toggle-avoid'
+          )}
+        </div>
+      `;
+    }
+
+    // 3. TELA DE RECOMENDAÇÕES
+    function renderRecommendations() {
+      const sections = buildRecommendationSections();
+      const prefTags = [
+        ...(state.preferences.platformUnknown ? ['Qualquer plataforma'] : state.preferences.platforms),
+        ...state.preferences.retroConsoles,
+        ...state.preferences.genres.slice(0, 4),
+        ...state.preferences.companions.filter(c => c !== 'Sem preferência').slice(0, 2),
+        ...state.preferences.durations.filter(d => d !== 'Sem preferência').slice(0, 1),
+      ];
+
+      return `
+        <div class="min-h-screen flex flex-col">
+          <!-- Header Principal -->
+          <header class="sticky top-0 z-30 bg-bgDeep/90 backdrop-blur-xl border-b border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+              <button data-action="go-landing" class="flex items-center gap-2.5 text-white font-bold">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-accent-500 to-accent-700 flex items-center justify-center shadow-lg shadow-accent-600/25">
+                  ${getIcon('logo', 'w-5 h-5')}
+                </div>
+                <span class="text-lg tracking-tight">Próximo Jogo</span>
+              </button>
+
+              <div class="flex items-center gap-2 sm:gap-3">
+                <button data-action="edit-preferences"
+                  class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface hover:bg-surfaceHover border border-white/10 text-slate-200 text-xs sm:text-sm font-semibold transition">
+                  ${getIcon('sliders', 'w-4 h-4 text-accent-400')}
+                  <span class="hidden sm:inline">Minhas preferências</span>
+                  <span class="sm:hidden">Preferências</span>
+                </button>
+
+                <button data-action="open-saved-list"
+                  class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-accent-600 hover:bg-accent-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-accent-600/20 transition">
+                  ${getIcon('bookmarkFill', 'w-4 h-4')}
+                  <span>Minha lista</span>
+                  <span class="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold leading-none">
+                    ${state.savedList.length}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-10 fade-in">
+            <!-- Título + Resumo de Preferências -->
+            <section>
+              <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mb-3">
+                Jogos para sua próxima aventura
+              </h1>
+
+              ${hasFewAnswers() ? `
+                <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-accent-600/15 border border-accent-500/30 text-accent-200 text-xs sm:text-sm mb-4">
+                  ${getIcon('sparkle', 'w-4 h-4 text-accent-400 shrink-0')}
+                  <span>Seleção inicial — conte mais sobre seu gosto para personalizar.</span>
+                </div>
+              ` : ''}
+
+              <div class="flex flex-wrap items-center gap-2 mt-2">
+                ${prefTags.length > 0
+                  ? prefTags.map(tag => `
+                      <span class="px-3 py-1.5 rounded-full bg-surface border border-white/10 text-slate-200 text-xs font-medium">
+                        ${tag}
+                      </span>
+                    `).join('')
+                  : `<span class="text-sm text-slate-400">Nenhuma preferência específica definida ainda.</span>`
+                }
+                <button data-action="edit-preferences"
+                  class="px-3 py-1.5 rounded-full border border-accent-500/40 text-accent-300 hover:bg-accent-600/20 text-xs font-semibold transition">
+                  Editar preferências
+                </button>
+              </div>
+            </section>
+
+            <!-- Filtros rápidos temporários -->
+            <section class="p-4 sm:p-5 rounded-2xl bg-surface/80 border border-white/10">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-bold text-white">O que você quer jogar agora?</h2>
+                ${state.quickFilters.length > 0 ? `
+                  <button data-action="clear-quick-filters" class="text-xs font-semibold text-accent-400 hover:text-accent-300">
+                    Limpar filtros
+                  </button>
+                ` : ''}
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${QUICK_FILTERS.map(f => {
+                  const active = state.quickFilters.includes(f.id);
+                  return `
+                    <button data-action="toggle-quick-filter" data-value="${f.id}" aria-pressed="${active}"
+                      class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition ${
+                        active
+                          ? 'bg-accent-600 text-white border-accent-400 shadow-md shadow-accent-600/25'
+                          : 'bg-bgBase text-slate-300 border-white/10 hover:border-accent-500/40 hover:text-white'
+                      }">
+                      ${getIcon(active ? 'check' : f.icon, 'w-4 h-4')}
+                      <span>${f.label}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+
+            <!-- Estado vazio quando nenhum jogo atende aos filtros -->
+            ${sections.totalCount === 0 ? `
+              <div class="py-16 px-6 rounded-3xl bg-surface border border-white/10 text-center">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-bgBase flex items-center justify-center text-accent-400 mb-4">
+                  ${getIcon('sparkle', 'w-7 h-7')}
+                </div>
+                <h3 class="text-xl font-bold text-white mb-2">Nenhum jogo encontrado com esses filtros</h3>
+                <p class="text-slate-400 max-w-md mx-auto mb-6">
+                  ${state.quickFilters.length ? 'Tente remover um ou mais filtros rápidos para explorar outras opções do catálogo.'
+                    : 'Não há jogos disponíveis com suas preferências atuais. Você pode revisá-las para explorar outras opções.'}
+                </p>
+                <button data-action="${state.quickFilters.length ? 'clear-quick-filters' : 'edit-preferences'}"
+                  class="px-6 py-3 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-semibold text-sm transition">
+                  ${state.quickFilters.length ? 'Limpar filtros' : 'Editar preferências'}
+                </button>
+              </div>
+            ` : `
+              <!-- Seção: Mais a sua cara -->
+              ${sections.bestMatch.length > 0 ? `
+                <section>
+                  <h2 class="text-xl sm:text-2xl font-bold text-white mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-6 rounded-full bg-accent-500"></span>
+                    Mais a sua cara
+                  </h2>
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    ${sections.bestMatch.map(item => renderRecommendationCard(item.game, item.meta)).join('')}
+                  </div>
+                </section>
+              ` : ''}
+
+              <!-- Seção: Parecidos com os que você gostou (oculta se não houver gostos) -->
+              ${sections.hasLiked && sections.similar.length > 0 ? `
+                <section>
+                  <h2 class="text-xl sm:text-2xl font-bold text-white mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-6 rounded-full bg-emerald-500"></span>
+                    Parecidos com os que você gostou
+                  </h2>
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    ${sections.similar.map(item => renderRecommendationCard(item.game, item.meta)).join('')}
+                  </div>
+                </section>
+              ` : ''}
+
+              <!-- Seção: Fora do habitual -->
+              ${sections.outside.length > 0 ? `
+                <section>
+                  <h2 class="text-xl sm:text-2xl font-bold text-white mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-6 rounded-full bg-sky-400"></span>
+                    Fora do habitual
+                  </h2>
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    ${sections.outside.map(item => renderRecommendationCard(item.game, item.meta)).join('')}
+                  </div>
+                </section>
+              ` : ''}
+            `}
+          </main>
+        </div>
+      `;
+    }
+
+    function renderRecommendationCard(game, meta) {
+      const isSaved = state.savedList.includes(game.id);
+      return `
+        <article class="game-card rounded-2xl bg-surface border border-white/10 overflow-hidden flex flex-col">
+          <div class="relative cursor-pointer" data-action="open-details" data-game="${game.id}">
+            ${renderGameCover(game, 'h-48', true)}
+          </div>
+
+          <div class="p-4 sm:p-5 flex-1 flex flex-col gap-3">
+            <!-- Plataformas e Duração -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span class="truncate">${game.platforms.slice(0, 3).join(' • ')}${game.platforms.length > 3 ? ' +' : ''}</span>
+              ${game.durationLabel ? `
+                <span class="inline-flex items-center gap-1 text-slate-300 shrink-0">
+                  ${getIcon('clock', 'w-3.5 h-3.5 text-accent-400')}
+                  ${game.durationLabel}
+                </span>
+              ` : ''}
+            </div>
+
+            <!-- Etiquetas (até 3) -->
+            <div class="flex flex-wrap gap-1.5">
+              ${game.tags.slice(0, 3).map(tag => `
+                <span class="px-2.5 py-0.5 rounded-md bg-bgBase border border-white/10 text-[11px] font-medium text-slate-300">
+                  ${tag}
+                </span>
+              `).join('')}
+            </div>
+
+            <!-- Motivo curto -->
+            <p class="text-sm text-accent-200/95 leading-snug bg-accent-600/10 border border-accent-500/20 rounded-xl px-3 py-2">
+              ${meta.shortReason}
+            </p>
+
+            <!-- Ações do cartão -->
+            <div class="mt-auto pt-2 flex items-center gap-2">
+              <button data-action="open-details" data-game="${game.id}"
+                class="flex-1 px-3 py-2.5 rounded-xl bg-accent-600 hover:bg-accent-500 text-white text-xs sm:text-sm font-semibold transition">
+                Ver detalhes
+              </button>
+
+              <button data-action="toggle-save" data-game="${game.id}" title="${isSaved ? 'Remover da minha lista' : 'Salvar na minha lista'}"
+                aria-label="${isSaved ? 'Remover da minha lista' : 'Salvar na minha lista'}"
+                class="p-2.5 rounded-xl border transition ${
+                  isSaved
+                    ? 'bg-accent-500/20 border-accent-400 text-accent-300'
+                    : 'bg-bgBase border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                }">
+                ${getIcon(isSaved ? 'bookmarkFill' : 'bookmark', 'w-4 h-4')}
+              </button>
+
+              <button data-action="open-card-menu" data-game="${game.id}" title="Mais opções" aria-label="Mais opções"
+                class="p-2.5 rounded-xl bg-bgBase border border-white/10 text-slate-300 hover:text-white hover:border-white/25 transition">
+                ${getIcon('dots', 'w-4 h-4')}
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * MODAIS (DETALHES, MINHA LISTA, AÇÕES DO CARTÃO & "JÁ JOGUEI")
+     * =========================================================================
+     */
+
+    function closeModal(restoreScroll = false) {
+      document.getElementById('modal-root').innerHTML = '';
+      if (restoreScroll) {
+        window.scrollTo({ top: lastScrollY, behavior: 'instant' });
+      }
+    }
+
+    function openDetailsModal(gameId) {
+      const game = GAMES.find(g => g.id === gameId);
+      if (!game) return;
+      lastScrollY = window.scrollY;
+
+      const meta = scoreGame(game);
+      const isSaved = state.savedList.includes(game.id);
+      const currentRating = state.ratings[game.id];
+
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" data-modal-backdrop>
+          <div class="modal-enter w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-surface border border-white/15 shadow-2xl">
+            <div class="relative">
+              ${renderGameCover(game, 'h-56 sm:h-64', true)}
+              <button data-action="close-modal" aria-label="Fechar detalhes"
+                class="absolute top-3.5 right-3.5 z-20 p-2 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white border border-white/15 transition">
+                ${getIcon('close', 'w-5 h-5')}
+              </button>
+            </div>
+
+            <div class="p-5 sm:p-7 space-y-5">
+              <p class="text-slate-200 leading-relaxed">${game.description}</p>
+
+              <!-- Ficha técnica amigável -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div class="p-3.5 rounded-xl bg-bgBase border border-white/5">
+                  <div class="text-xs text-slate-400 mb-1">Plataformas</div>
+                  <div class="text-white font-medium">${game.platforms.join(', ')}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-bgBase border border-white/5">
+                  <div class="text-xs text-slate-400 mb-1">Duração estimada</div>
+                  <div class="text-white font-medium">${game.durationLabel || 'Variável'}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-bgBase border border-white/5">
+                  <div class="text-xs text-slate-400 mb-1">Gêneros</div>
+                  <div class="text-white font-medium">${game.genres.join(', ')}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-bgBase border border-white/5">
+                  <div class="text-xs text-slate-400 mb-1">Modos de jogo</div>
+                  <div class="text-white font-medium">${game.modes.join(', ')}</div>
+                </div>
+              </div>
+
+              <!-- Por que apareceu para você? -->
+              <div class="p-4 rounded-2xl bg-accent-600/10 border border-accent-500/30">
+                <h4 class="text-sm font-bold text-accent-300 mb-2 flex items-center gap-2">
+                  ${getIcon('sparkle', 'w-4 h-4')}
+                  Por que apareceu para você?
+                </h4>
+                <ul class="space-y-1.5 text-sm text-slate-200">
+                  ${meta.reasons.map(r => `<li class="flex items-start gap-2"><span class="text-accent-400 mt-0.5">${getIcon('check', 'w-4 h-4')}</span><span>${r}</span></li>`).join('')}
+                </ul>
+              </div>
+
+              <!-- Botões principais -->
+              <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                <button data-action="modal-toggle-save" data-game="${game.id}"
+                  class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm transition ${
+                    isSaved
+                      ? 'bg-accent-500/20 border border-accent-400 text-accent-200'
+                      : 'bg-accent-600 hover:bg-accent-500 text-white shadow-lg shadow-accent-600/25'
+                  }">
+                  ${getIcon(isSaved ? 'bookmarkFill' : 'bookmark', 'w-4 h-4')}
+                  <span>${isSaved ? 'Salvo na minha lista' : 'Quero jogar'}</span>
+                </button>
+
+                <button data-action="open-already-played" data-game="${game.id}"
+                  class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-bgBase hover:bg-surfaceHover border border-white/15 text-slate-200 font-semibold text-sm transition">
+                  ${getIcon('checkCircle', 'w-4 h-4 text-emerald-400')}
+                  <span>${currentRating && currentRating !== 'want' && currentRating !== 'unknown' ? 'Já joguei (alterar)' : 'Já joguei'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      bindModalEvents();
+    }
+
+    function openCardMenuModal(gameId) {
+      const game = GAMES.find(g => g.id === gameId);
+      if (!game) return;
+
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" data-modal-backdrop>
+          <div class="modal-enter w-full max-w-sm rounded-2xl bg-surface border border-white/15 p-5 shadow-2xl space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-white">${game.title}</h3>
+                <p class="text-xs text-slate-400">O que você quer fazer com este jogo?</p>
+              </div>
+              <button data-action="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+                ${getIcon('close', 'w-4 h-4')}
+              </button>
+            </div>
+
+            <button data-action="open-already-played" data-game="${game.id}"
+              class="w-full flex items-center gap-3 p-3.5 rounded-xl bg-bgBase hover:bg-surfaceHover border border-white/10 text-left text-sm font-semibold text-white transition">
+              ${getIcon('checkCircle', 'w-5 h-5 text-emerald-400')}
+              <span>Já joguei</span>
+            </button>
+
+            <button data-action="dismiss-game" data-game="${game.id}"
+              class="w-full flex items-center gap-3 p-3.5 rounded-xl bg-bgBase hover:bg-rose-950/50 border border-white/10 hover:border-rose-500/40 text-left text-sm font-semibold text-rose-200 transition">
+              ${getIcon('eyeOff', 'w-5 h-5 text-rose-400')}
+              <span>Não combina comigo</span>
+            </button>
+          </div>
+        </div>
+      `;
+      bindModalEvents();
+    }
+
+    function openAlreadyPlayedModal(gameId) {
+      const game = GAMES.find(g => g.id === gameId);
+      if (!game) return;
+
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" data-modal-backdrop>
+          <div class="modal-enter w-full max-w-sm rounded-2xl bg-surface border border-white/15 p-5 shadow-2xl space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-white text-lg">O que achou de ${game.title}?</h3>
+                <p class="text-xs text-slate-400 mt-1">Sua opinião ajuda a ajustar as próximas sugestões.</p>
+              </div>
+              <button data-action="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+                ${getIcon('close', 'w-4 h-4')}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <button data-action="set-played-rating" data-game="${game.id}" data-value="liked"
+                class="flex flex-col items-center gap-2 p-3.5 rounded-xl bg-bgBase hover:bg-emerald-600/20 border border-white/10 hover:border-emerald-400 text-emerald-300 font-semibold text-xs transition">
+                ${getIcon('thumbUp', 'w-5 h-5')}
+                <span>Gostei</span>
+              </button>
+              <button data-action="set-played-rating" data-game="${game.id}" data-value="neutral"
+                class="flex flex-col items-center gap-2 p-3.5 rounded-xl bg-bgBase hover:bg-slate-600/30 border border-white/10 hover:border-slate-400 text-slate-200 font-semibold text-xs transition">
+                ${getIcon('sparkle', 'w-5 h-5')}
+                <span>Neutro</span>
+              </button>
+              <button data-action="set-played-rating" data-game="${game.id}" data-value="disliked"
+                class="flex flex-col items-center gap-2 p-3.5 rounded-xl bg-bgBase hover:bg-rose-600/20 border border-white/10 hover:border-rose-400 text-rose-300 font-semibold text-xs transition">
+                ${getIcon('thumbDown', 'w-5 h-5')}
+                <span>Não gostei</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      bindModalEvents();
+    }
+
+    function openSavedListModal() {
+      const savedGames = state.savedList
+        .map(id => GAMES.find(g => g.id === id))
+        .filter(Boolean);
+
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" data-modal-backdrop>
+          <div class="modal-enter w-full sm:max-w-xl max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-surface border border-white/15 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="text-accent-400">${getIcon('bookmarkFill', 'w-5 h-5')}</span>
+                <h2 class="text-lg font-bold text-white">Minha lista (${savedGames.length})</h2>
+              </div>
+              <button data-action="close-modal" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-bgBase">
+                ${getIcon('close', 'w-5 h-5')}
+              </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto flex-1 space-y-3">
+              ${savedGames.length === 0 ? `
+                <div class="py-12 text-center space-y-3">
+                  <div class="w-12 h-12 mx-auto rounded-2xl bg-bgBase flex items-center justify-center text-accent-400">
+                    ${getIcon('bookmark', 'w-6 h-6')}
+                  </div>
+                  <h3 class="text-white font-bold">Sua lista ainda está vazia</h3>
+                  <p class="text-sm text-slate-400 max-w-xs mx-auto">
+                    Salve os jogos que chamarem sua atenção para revisitar depois.
+                  </p>
+                  <button data-action="close-modal"
+                    class="mt-2 px-5 py-2.5 rounded-xl bg-accent-600 hover:bg-accent-500 text-white text-sm font-semibold transition">
+                    Explorar recomendações
+                  </button>
+                </div>
+              ` : savedGames.map(game => `
+                <div class="flex items-center gap-3.5 p-3 rounded-2xl bg-bgBase border border-white/10">
+                  <div class="w-20 h-16 rounded-xl overflow-hidden shrink-0 cursor-pointer" data-action="open-details-from-list" data-game="${game.id}">
+                    ${renderGameCover(game, 'h-full', false)}
+                  </div>
+                  <div class="flex-1 min-w-0 cursor-pointer" data-action="open-details-from-list" data-game="${game.id}">
+                    <h4 class="font-bold text-white text-sm truncate">${game.title}</h4>
+                    <p class="text-xs text-slate-400 truncate">${game.genres.slice(0, 2).join(' • ')} • ${game.durationLabel}</p>
+                  </div>
+                  <button data-action="remove-from-saved-modal" data-game="${game.id}" title="Remover da lista"
+                    class="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-950/40 transition">
+                    ${getIcon('trash', 'w-4 h-4')}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      bindModalEvents();
+    }
+
+    /**
+     * =========================================================================
+     * EVENTOS E INTERAÇÕES
+     * =========================================================================
+     */
+
+    function toggleMulti(arr, value, exclusiveValue = null) {
+      if (exclusiveValue && value === exclusiveValue) {
+        return arr.includes(value) ? [] : [value];
+      }
+      const cleaned = exclusiveValue ? arr.filter(v => v !== exclusiveValue) : [...arr];
+      return cleaned.includes(value)
+        ? cleaned.filter(v => v !== value)
+        : [...cleaned, value];
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-action]').forEach(el => {
+        el.onclick = () => {
+          const action = el.dataset.action;
+          const val = el.dataset.value;
+          const gameId = el.dataset.game;
+
+          switch (action) {
+            case 'start-quiz':
+              state.view = 'quiz';
+              state.quizStep = 1;
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              break;
+
+            case 'go-landing':
+              state.view = 'landing';
+              saveState();
+              render();
+              break;
+
+            case 'quiz-back':
+              if (state.quizStep > 1) {
+                state.quizStep -= 1;
+              } else {
+                state.view = 'landing';
+              }
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              break;
+
+            case 'quiz-next':
+            case 'quiz-skip':
+              if (state.quizStep < 4) {
+                state.quizStep += 1;
+              } else {
+                state.view = 'recommendations';
+              }
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              break;
+
+            case 'go-recommendations':
+              state.view = 'recommendations';
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              break;
+
+            case 'edit-preferences':
+              state.view = 'quiz';
+              state.quizStep = 1;
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              break;
+
+            // Etapa 1
+            case 'toggle-platform':
+              state.preferences.platformUnknown = false;
+              state.preferences.platforms = toggleMulti(state.preferences.platforms, val);
+              if (!state.preferences.platforms.includes('Consoles antigos')) {
+                state.preferences.retroConsoles = [];
+              }
+              saveState();
+              render();
+              break;
+
+            case 'toggle-platform-unknown':
+              state.preferences.platformUnknown = !state.preferences.platformUnknown;
+              if (state.preferences.platformUnknown) {
+                state.preferences.platforms = [];
+                state.preferences.retroConsoles = [];
+              }
+              saveState();
+              render();
+              break;
+
+            case 'toggle-retro':
+              state.preferences.retroConsoles = toggleMulti(state.preferences.retroConsoles, val);
+              saveState();
+              render();
+              break;
+
+            // Etapa 2
+            case 'toggle-genre':
+              state.preferences.genresSkipByGames = false;
+              state.preferences.genres = toggleMulti(state.preferences.genres, val);
+              saveState();
+              render();
+              break;
+
+            case 'skip-by-games':
+              state.preferences.genres = [];
+              state.preferences.genresSkipByGames = true;
+              state.quizStep = 3;
+              saveState();
+              render();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              break;
+
+            // Etapa 3
+            case 'rate-quiz-game':
+              setGameRating(gameId, val, true);
+              saveState();
+              render();
+              break;
+
+            case 'shuffle-quiz-games': {
+              const pool = GAMES.filter(g => g.inQuizPool).map(g => g.id);
+              const others = pool.filter(id => !state.quizGameIds.includes(id));
+              const kept = state.quizGameIds.slice(0, 4);
+              const nextBatch = [...kept, ...others.slice(0, 4)];
+              // Se acabarem os diferentes, embaralha o pool completo
+              if (nextBatch.length < 8) {
+                state.quizGameIds = [...pool].sort(() => Math.random() - 0.5).slice(0, 8);
+              } else {
+                state.quizGameIds = nextBatch;
+              }
+              saveState();
+              render();
+              showToast('Novos jogos exibidos. Suas respostas anteriores foram mantidas.');
+              break;
+            }
+
+            // Etapa 4
+            case 'toggle-companion':
+              state.preferences.companions = toggleMulti(state.preferences.companions, val, 'Sem preferência');
+              saveState();
+              render();
+              break;
+
+            case 'toggle-duration':
+              state.preferences.durations = toggleMulti(state.preferences.durations, val, 'Sem preferência');
+              saveState();
+              render();
+              break;
+
+            case 'toggle-avoid':
+              state.preferences.avoids = toggleMulti(state.preferences.avoids, val, 'Nenhuma preferência');
+              saveState();
+              render();
+              break;
+
+            // Recomendações
+            case 'toggle-quick-filter':
+              state.quickFilters = toggleMulti(state.quickFilters, val);
+              render();
+              break;
+
+            case 'clear-quick-filters':
+              state.quickFilters = [];
+              render();
+              break;
+
+            case 'toggle-save': {
+              const exists = toggleSavedGame(gameId);
+              if (exists) {
+                showToast('Removido da sua lista.');
+              } else {
+                showToast('Salvo na sua lista!');
+              }
+              saveState();
+              render();
+              break;
+            }
+
+            case 'open-details':
+              openDetailsModal(gameId);
+              break;
+
+            case 'open-card-menu':
+              openCardMenuModal(gameId);
+              break;
+
+            case 'open-saved-list':
+              openSavedListModal();
+              break;
+          }
+        };
+      });
+    }
+
+    function bindModalEvents() {
+      const root = document.getElementById('modal-root');
+      const backdrop = root.querySelector('[data-modal-backdrop]');
+      if (backdrop) {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeModal(true);
+        });
+      }
+
+      root.querySelectorAll('[data-action]').forEach(el => {
+        el.onclick = () => {
+          const action = el.dataset.action;
+          const gameId = el.dataset.game;
+          const val = el.dataset.value;
+
+          if (action === 'close-modal') {
+            closeModal(true);
+          } else if (action === 'modal-toggle-save') {
+            const exists = toggleSavedGame(gameId);
+            saveState();
+            render();
+            openDetailsModal(gameId);
+            showToast(exists ? 'Removido da sua lista.' : 'Adicionado à sua lista!');
+          } else if (action === 'open-already-played') {
+            openAlreadyPlayedModal(gameId);
+          } else if (action === 'set-played-rating') {
+            setGameRating(gameId, val);
+            saveState();
+            closeModal(false);
+            render();
+            showToast('Avaliação registrada! Suas recomendações foram atualizadas.');
+          } else if (action === 'dismiss-game') {
+            state.dismissedIds.push(gameId);
+            saveState();
+            closeModal(false);
+            render();
+            showToast('Jogo removido das suas recomendações.', 'Desfazer', () => {
+              state.dismissedIds = state.dismissedIds.filter(id => id !== gameId);
+              saveState();
+              render();
+            });
+          } else if (action === 'remove-from-saved-modal') {
+            if (state.savedList.includes(gameId)) toggleSavedGame(gameId);
+            saveState();
+            render();
+            openSavedListModal();
+          } else if (action === 'open-details-from-list') {
+            openDetailsModal(gameId);
+          }
+        };
+      });
+    }
+
+    // Fechar modal com ESC
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.getElementById('modal-root').innerHTML !== '') {
+        closeModal(true);
+      }
+    });
+
+    // Inicialização
+    render();
+  </script>
+</body>
+</html>
