@@ -819,6 +819,20 @@
       return genres.size ? a.genres.filter(genre => b.genres.includes(genre)).length / genres.size : 0;
     }
 
+    // Uma característica genérica isolada não justifica dizer que dois jogos são parecidos.
+    function describeGameMatch(reference, candidate) {
+      const genres = candidate.genres.filter(genre => reference.genres.includes(genre));
+      const tags = candidate.tags.filter(tag => reference.tags.includes(tag));
+      const linked = reference.similarTo?.includes(candidate.id) || candidate.similarTo?.includes(reference.id);
+      const union = new Set([...reference.genres, ...candidate.genres]);
+      const strong = (genres.length >= 2 && genres.length / union.size >= 0.6) || tags.length >= 2;
+      const specificGenres = genres.filter(genre => !['Ação', 'Aventura'].includes(genre));
+      if (!strong && !tags.length && !specificGenres.length && !(linked && genres.length)) return null;
+      const features = tags.length ? tags.slice(0, 2) : genres.slice(0, 2);
+      if (!features.length) return null;
+      return { strong, features: features.join(' e ') };
+    }
+
     function setGameRating(gameId, value, toggle = false) {
       const previous = state.ratings[gameId];
       const next = toggle && previous === value ? undefined : value;
@@ -889,27 +903,36 @@
       // Restrições são aplicadas antes da pontuação. Avaliações ajustam a afinidade.
       let similarToTitle = null;
       let strongestLike = 0;
+      let strongestRelated = 0;
+      let likedReason = null;
       let wantedTitle = null;
+      let wantedFeatures = null;
       let strongestWant = 0;
       for (const [id, rating] of Object.entries(state.ratings)) {
         const reference = GAMES.find(g => g.id === id);
         if (!reference || !['liked', 'want', 'disliked'].includes(rating)) continue;
         const similarity = id === game.id ? 1 : gameSimilarity(reference, game);
         score += similarity * ({ liked: 24, want: 12, disliked: -20 }[rating]);
-        if (rating === 'liked' && id !== game.id && similarity > strongestLike) {
+        const match = id === game.id ? null : describeGameMatch(reference, game);
+        if (rating === 'liked' && match && similarity > strongestLike) {
           strongestLike = similarity;
+          likedReason = `Também tem ${match.features}, como ${reference.title}, que você gostou`;
+        }
+        if (rating === 'liked' && match?.strong && similarity > strongestRelated) {
+          strongestRelated = similarity;
           similarToTitle = reference.title;
         }
-        if (rating === 'want' && similarity > strongestWant) {
+        if (rating === 'want' && (id === game.id || match) && similarity > strongestWant) {
           strongestWant = similarity;
           wantedTitle = reference.title;
+          wantedFeatures = match?.features;
         }
       }
-      if (similarToTitle) {
-        reasons.unshift(`Parecido com ${similarToTitle}, que você gostou`);
+      if (likedReason) {
+        reasons.unshift(likedReason);
       } else if (wantedTitle) {
         reasons.unshift(wantedTitle === game.title ? 'Você marcou que quer jogar este jogo'
-          : `Tem características em comum com ${wantedTitle}, que você quer jogar`);
+          : `Também tem ${wantedFeatures}, como ${wantedTitle}, que você quer jogar`);
       }
 
       // Motivo padrão caso não haja nenhum específico
@@ -1423,7 +1446,7 @@
           )}
           ${renderGroup(
             '3. O que prefere evitar? (Opcional)',
-            'Vamos deixar esses estilos fora do topo da sua lista.',
+            'Não vamos recomendar jogos com os conteúdos ou características que você marcar para evitar.',
             AVOID_OPTIONS,
             p.avoids,
             'toggle-avoid'
@@ -1447,15 +1470,15 @@
         <div class="min-h-screen flex flex-col">
           <!-- Header Principal -->
           <header class="sticky top-0 z-30 bg-bgDeep/90 backdrop-blur-xl border-b border-white/10">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
-              <button data-action="go-landing" class="flex items-center gap-2.5 text-white font-bold">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col items-stretch sm:flex-row sm:items-center justify-between gap-3">
+              <button data-action="go-landing" class="flex self-start sm:self-auto shrink-0 items-center gap-2.5 text-white font-bold whitespace-nowrap">
                 <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-accent-500 to-accent-700 flex items-center justify-center shadow-lg shadow-accent-600/25">
                   ${getIcon('logo', 'w-5 h-5')}
                 </div>
                 <span class="text-lg tracking-tight">Próximo Jogo</span>
               </button>
 
-              <div class="flex items-center gap-2 sm:gap-3">
+              <div class="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
                 <button data-action="edit-preferences"
                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface hover:bg-surfaceHover border border-white/10 text-slate-200 text-xs sm:text-sm font-semibold transition">
                   ${getIcon('sliders', 'w-4 h-4 text-accent-400')}
