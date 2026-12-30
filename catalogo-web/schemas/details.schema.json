@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Próximo Jogo — detalhes por plataforma",
+  "description": "Projeção web; dados desconhecidos conservam null. IDs de jogos são os da base de curadoria.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "developers",
+      "publishers",
+      "visual",
+      "description",
+      "release_date",
+      "cover_title"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{16}$"
+      },
+      "developers": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "publishers": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "visual": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "release_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date"
+      },
+      "cover_title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "external_ratings": {
+        "description": "Avaliações externas separadas por fonte, crítica/público e abrangência de plataforma. Normalize as escalas antes de comparar. null ou ausência significa desconhecido; [] significa nenhuma avaliação disponível após consulta.",
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "object",
+          "required": [
+            "source_name",
+            "source_url",
+            "rating_type",
+            "score",
+            "scale_max",
+            "review_count",
+            "platform_scope"
+          ],
+          "properties": {
+            "source_name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Fonte que publicou a avaliação."
+            },
+            "source_url": {
+              "type": "string",
+              "format": "uri",
+              "minLength": 1,
+              "description": "Página ou recurso que sustenta esta nota."
+            },
+            "rating_type": {
+              "type": "string",
+              "enum": [
+                "critic",
+                "user"
+              ],
+              "description": "critic: crítica especializada; user: público."
+            },
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Nota original; não é probabilidade de o jogador gostar."
+            },
+            "scale_max": {
+              "type": "integer",
+              "enum": [
+                5,
+                10,
+                100
+              ],
+              "description": "Limite superior da escala; a nota deve ficar entre zero e este limite."
+            },
+            "review_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "description": "Quantidade de avaliações que compõem a nota; null quando não informada."
+            },
+            "platform_scope": {
+              "type": "string",
+              "enum": [
+                "this_platform",
+                "all_platforms",
+                "unspecified"
+              ],
+              "description": "this_platform: desta versão/plataforma; all_platforms: agregada; unspecified: não informada."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "scale_max": {
+                    "const": 5
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "score": {
+                    "maximum": 5
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "scale_max": {
+                    "const": 10
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "score": {
+                    "maximum": 10
+                  }
+                }
+              }
+            }
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "additionalProperties": false
+  }
+}

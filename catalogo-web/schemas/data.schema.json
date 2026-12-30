@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Próximo Jogo — lista por plataforma",
+  "description": "Projeção web; dados desconhecidos conservam null. IDs de jogos são os da base de curadoria.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "title",
+      "platform_id",
+      "platform",
+      "release_year",
+      "genres",
+      "subgenres",
+      "camera_perspectives",
+      "game_modes",
+      "multiplayer_features",
+      "max_players",
+      "game_structure",
+      "franchises",
+      "campaign_hours",
+      "campaign_estimate_scope",
+      "campaign_sample_size",
+      "age_rating",
+      "age_rating_system"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{16}$"
+      },
+      "title": {
+        "type": "string"
+      },
+      "platform_id": {
+        "type": "string",
+        "enum": [
+          "megadrive",
+          "snes",
+          "gb",
+          "segacd",
+          "ps1",
+          "saturn",
+          "n64",
+          "gbc",
+          "32x",
+          "64dd",
+          "dreamcast",
+          "ps2",
+          "gamecube",
+          "xbox",
+          "gba",
+          "ps3",
+          "xbox360",
+          "wii",
+          "nds",
+          "psp",
+          "ps4",
+          "xboxone",
+          "wiiu",
+          "switch",
+          "3ds",
+          "new3ds",
+          "vita",
+          "ps5",
+          "xboxseriesx",
+          "switch2",
+          "mastersystem",
+          "pc"
+        ]
+      },
+      "platform": {
+        "type": "string"
+      },
+      "release_year": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1
+      },
+      "genres": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "subgenres": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "themes": {
+        "description": "Temas da experiência, distintos de gêneros: fantasia, ficção científica, investigação etc. Use nomes padronizados e null quando desconhecidos; registre as fontes em sources.themes.",
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      },
+      "camera_perspectives": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "game_modes": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "multiplayer_features": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "max_players": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1
+      },
+      "game_structure": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "franchises": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "campaign_hours": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "exclusiveMinimum": 0
+      },
+      "campaign_estimate_scope": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "all_platforms",
+          "not_specified",
+          null
+        ]
+      },
+      "campaign_sample_size": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1
+      },
+      "age_rating": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "age_rating_system": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "cover_image": {
+        "description": "URL HTTPS ou caminho relativo da imagem de capa (ex.: capas/chrono-trigger.jpg). Use null quando desconhecida. Registre a origem em sources.cover_image.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "format": "uri-reference"
+      },
+      "content_warnings": {
+        "description": "Conteúdos confirmados que podem ser evitados pelo jogador, como terror ou violência intensa. null ou ausência significa desconhecido; [] significa ausência de alertas após verificação. Não deduza ausência a partir de dados faltantes. Registre as fontes em sources.content_warnings.",
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      },
+      "reference_score": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 100,
+        "description": "Nota de referência na escala 0–100, igual à seleção do Excel. Usa Metascore elegível prioritariamente; depois a mediana das médias de críticos elegíveis; depois a mediana das notas de público elegíveis. Cada fonte exige ao menos dez avaliações confirmadas; as notas são normalizadas antes da mediana. null quando não calculada."
+      }
+    },
+    "additionalProperties": false
+  }
+}
