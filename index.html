@@ -403,12 +403,13 @@
         }
         catalog.manifest = manifest;
         PLATFORMS = manifest.platforms.map(p => ({ id: p.id, label: p.label, available: true,
-          desc: `${p.count.toLocaleString('pt-BR')} jogos disponíveis`,
+          desc: '',
           icon: p.id.startsWith('xbox') ? 'xbox' : p.id.startsWith('switch') ? 'switch' : p.id.startsWith('ps') ? 'gamepad' : 'retro' }));
         for (const id of manifest.compatibility_platforms_without_records || []) {
           if (['pc', 'mastersystem'].includes(id)) PLATFORMS.push({ id, label: id === 'pc' ? 'PC' : 'Master System',
             available: false, desc: 'Sem jogos disponíveis nesta seleção', icon: id === 'pc' ? 'monitor' : 'retro' });
         }
+        PLATFORMS.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { numeric: true, sensitivity: 'base' }));
         for (const [id, record] of Object.entries(state.gameSnapshots)) {
           if (record?.id === id && /^[0-9a-f]{16}$/.test(id) && manifest.platforms.some(p => p.id === record.platform_id)) gameStore.set(id, adaptGame(record));
         }
@@ -810,7 +811,8 @@
         .forEach(([id]) => findGame(id)?.genres.forEach(genre => familiarGenres.add(genre)));
       const outside = candidates
         .filter(item => !used.has(item.game.id) &&
-          (!familiarGenres.size || !item.game.genres.some(genre => familiarGenres.has(genre))))
+          (!familiarGenres.size || !item.game.genres.some(genre =>
+            [...familiarGenres].some(preferred => matchesGenre(preferred, genre)))))
         .slice(0, 4);
 
       return {
@@ -1075,7 +1077,7 @@
                       ${getIcon('check', 'w-3.5 h-3.5')}
                     </span>
                   </div>
-                  <p class="text-sm text-slate-400 mt-1">${escapeHtml(item.desc)}</p>
+                  ${item.desc ? `<p class="text-sm text-slate-400 mt-1">${escapeHtml(item.desc)}</p>` : ''}
                   ${selected ? `<span class="inline-block mt-2 text-[11px] font-semibold text-accent-300 uppercase tracking-wider">Selecionado</span>` : ''}
                 </div>
               </button>
